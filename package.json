@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "nodemon src/app.js",
+    "test": "node --test",
     "migrate:models": "node src/migrations/models.cli.js",
     "seed:fixtures": "node src/seeds/fixtures.cli.js"
   },
