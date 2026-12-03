@@ -1,26 +1,39 @@
-import jwt from 'jsonwebtoken';
+﻿import { timingSafeEqual } from 'node:crypto';
+import { verifySession } from '../services/auth.service.js';
+import { readSessionCookie } from '../utils/sessionCookie.js';
+import { can } from '../constants/permissions.js';
 
-export const authRequired = (req, res, next) => {
-    try {
-        const token = req.headers.authorization?.split(' ')[1]; // Espera "Bearer TOKEN"
+export const authRequired = async (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
 
-        if (!token) {
-            return res.status(401).json({ message: "No hay token, autorización denegada" });
-        }
-
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        req.user = decoded; // Guardamos los datos del usuario (id, rol) en la petición
-        next();
-    } catch (error) {
-        return res.status(401).json({ message: "Token inválido" });
+  try {
+    const session = await verifySession(readSessionCookie(req));
+    if (!session) {
+      return res.status(401).json({ code: 'SESSION_INVALID', message: 'Sesión inválida o caducada' });
     }
+
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      const supplied = Buffer.from(req.get('X-CSRF-Token') ?? '');
+      const expected = Buffer.from(session.csrfToken);
+      if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+        return res.status(403).json({ code: 'CSRF_INVALID', message: 'Protección CSRF inválida' });
+      }
+    }
+
+    req.session = session;
+    req.user = session.user;
+    return next();
+  } catch {
+    return res.status(500).json({ message: 'No se pudo verificar la sesión' });
+  }
 };
 
-export const isAdmin = (req, res, next) => {
-    // req.user viene del middleware anterior (authRequired)
-    if (req.user && req.user.role === 'admin') {
-        next(); // Es admin, adelante
-    } else {
-        return res.status(403).json({ message: "Acceso denegado: Se requieren permisos de administrador" });
-    }
+export const forbidden = (res) => res.status(403).json({
+  code: 'FORBIDDEN',
+  message: 'No tienes permiso para realizar esta operación',
+});
+
+export const requirePermission = (permission) => (req, res, next) => {
+  if (can(req.user, permission)) return next();
+  return forbidden(res);
 };

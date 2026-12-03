@@ -1,10 +1,11 @@
 import mongoose from "mongoose";
+import { ensureModelIndexes } from "../models/indexes.js";
 
 export default async function connectDB() {
   const uri = process.env.MONGOURI;
 
-  if (!uri) {
-    throw new Error("MONGOURI no está definido en el .env");
+  if (!uri?.trim() || !/^mongodb(?:\+srv)?:\/\/.+$/s.test(uri)) {
+    throw new Error("MONGOURI debe ser una URI de MongoDB");
   }
 
   mongoose.connection.on("connected", () =>
@@ -13,14 +14,22 @@ export default async function connectDB() {
   mongoose.connection.on("disconnected", () =>
     console.log("⚠️ Mongo desconectado"),
   );
-  mongoose.connection.on("error", (e) => console.error("❌ Mongo error:", e));
+  mongoose.connection.on("error", () => console.error("Error de conexión a MongoDB"));
   try {
     console.log("⏳ Intentando conectar a MongoDB...");
-    await mongoose.connect(uri);
-
-    console.log("🚀 Proceso de conexión finalizado");
-  } catch (error) {
-    console.error("❌ Fallo inicial de conexión:", error);
-    process.exit(1); // Detiene la app si no puede conectar
+    await mongoose.connect(uri, { autoIndex: false, autoCreate: false });
+  } catch {
+    throw new Error("No se pudo conectar a MongoDB. Revisa MONGOURI y la disponibilidad del servidor");
   }
+
+  try {
+    const hello = await mongoose.connection.db.admin().command({ hello: 1 });
+    if (!hello.setName || !hello.isWritablePrimary || !hello.logicalSessionTimeoutMinutes) {
+      throw new Error();
+    }
+  } catch {
+    throw new Error("MongoDB debe disponer de un primario de replica set para las transacciones");
+  }
+  await ensureModelIndexes(mongoose.connection);
+  console.log("🚀 Proceso de conexión finalizado");
 }

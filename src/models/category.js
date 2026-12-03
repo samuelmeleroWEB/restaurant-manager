@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { hideMigrationHistory } from './migrationHistory.js';
 
 const categorySchema = new mongoose.Schema({
     name: {
@@ -10,5 +11,6 @@ const categorySchema = new mongoose.Schema({
     }
 }, { timestamps: true });
 
+hideMigrationHistory(categorySchema);
 const Category = mongoose.model('Category', categorySchema);
 export default Category;

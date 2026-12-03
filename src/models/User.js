@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
-import { hashPassword, comparePassword } from '../utils/auth.js'; // Importamos tus nuevas funciones
+import { hashPassword, comparePassword, normalizeEmail } from '../utils/auth.js'; // Importamos tus nuevas funciones
+import { roles } from '../constants/permissions.js';
+import { hideMigrationHistory } from './migrationHistory.js';
 
 const userSchema = new mongoose.Schema({
     email: {
@@ -7,17 +9,26 @@ const userSchema = new mongoose.Schema({
         required: [true, 'El email es obligatorio'],
         unique: true,
         lowercase: true,
-        trim: true
+        trim: true,
+        validate: [(email) => normalizeEmail(email) !== null, 'El email no es válido']
     },
     password: {
         type: String,
         required: [true, 'La contraseña es obligatoria'],
-        minlength: 6
+        minlength: 6,
+        select: false
+    },
+    isActive: { type: Boolean, default: true },
+    authVersion: { type: String, select: false },
+    employeeLockVersion: { type: Number, select: false },
+    preferences: {
+        displayName: { type: String, trim: true, maxlength: 60, default: '' },
+        showEmail: { type: Boolean, default: false }
     },
     role: {
         type: String,
         enum: {
-            values: ['admin', 'camarero', 'cocina'],
+            values: roles,
             message: '{VALUE} no es un rol válido'
         },
         default: 'camarero'
@@ -48,5 +59,6 @@ userSchema.methods.verifyPassword = async function(candidatePassword) {
     return await comparePassword(candidatePassword, this.password);
 };
 
+hideMigrationHistory(userSchema);
 const User = mongoose.model('User', userSchema);
 export default User;
