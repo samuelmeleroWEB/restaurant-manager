@@ -4,7 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "nodemon src/app.js"
+    "start": "nodemon src/app.js",
+    "migrate:models": "node src/migrations/models.cli.js",
+    "seed:fixtures": "node src/seeds/fixtures.cli.js"
   },
   "keywords": [],
   "author": "",
